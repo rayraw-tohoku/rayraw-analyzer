@@ -121,10 +121,10 @@ ProcessingNormal()
     Int_t nh = cont.size();
     // Double_t true_hit = 0;
 
-    event.waveform.resize(nh);
-    event.leading.resize(nh);
-    event.trailing.resize(nh);
-    event.leading_corr.resize(nh);
+    event.waveform.resize(NumOfSegRayraw);
+    event.leading.resize(NumOfSegRayraw);
+    event.trailing.resize(NumOfSegRayraw);
+    event.leading_corr.resize(NumOfSegRayraw);
 
     for( int i=0; i<nh; ++i ){
 
@@ -134,6 +134,7 @@ ProcessingNormal()
       Int_t cid  = hit->DetectorId();
       Int_t plid = hit->PlaneId();
       Int_t seg  = hit->SegmentId();
+      if(seg < 0 || seg >= NumOfSegRayraw) continue;
 
       Double_t ped    = gHodo.GetP0(cid, plid, seg, 0); // for MaxADC (HodoParam p0 HighGain)
       Double_t gain   = gHodo.GetP1(cid, plid, seg, 0); // for MaxADC (HodoParam p1 HighGain)
@@ -145,8 +146,10 @@ ProcessingNormal()
 
 
       Int_t max_adc       = -10;
-      Int_t integral      = -10;
-      Int_t integral_ped  = -10;
+      Int_t integral      = 0;
+      Int_t integral_ped  = 0;
+      Bool_t has_integral     = false;
+      Bool_t has_integral_ped = false;
       Int_t tdc_first     = -10;
       // Int_t leading_hit_in = 0;
       // Int_t trailing_hit_in = 0;
@@ -174,14 +177,18 @@ ProcessingNormal()
 	// Max ADC
 	if(MinRange <= nsample && nsample <= MaxRange){
 	  integral += fadc - PedInitial; // Reduce QDC value
+	  has_integral = true;
 	  if (fadc > max_adc)
 	    max_adc = fadc;
 	}
 	if(nsample < MinRange){
 	  integral_ped += fadc - PedInitial; // Reduce QDC value
+	  has_integral_ped = true;
 	}
 	++nsample;
       }
+      if(!has_integral)     integral     = -99;
+      if(!has_integral_ped) integral_ped = -99;
 
       HF1(hid_adc, max_adc);
       event.max_adc.push_back(max_adc);
