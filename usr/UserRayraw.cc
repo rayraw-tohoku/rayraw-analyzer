@@ -146,10 +146,8 @@ ProcessingNormal()
 
 
       Int_t max_adc       = -10;
-      Int_t integral      = 0;
-      Int_t integral_ped  = 0;
-      Bool_t has_integral     = false;
-      Bool_t has_integral_ped = false;
+      Double_t integral      = qnan; 
+      Double_t integral_ped  = qnan;
       Int_t tdc_first     = -10;
       // Int_t leading_hit_in = 0;
       // Int_t trailing_hit_in = 0;
@@ -176,27 +174,27 @@ ProcessingNormal()
 	event.waveform[seg].push_back(fadc);
 	// Max ADC
 	if(MinRange <= nsample && nsample <= MaxRange){
+	  if(TMath::IsNaN(integral)) integral = 0.; // start accumulating at the first sample in the window
 	  integral += fadc - PedInitial; // Reduce QDC value
-	  has_integral = true;
 	  if (fadc > max_adc)
 	    max_adc = fadc;
 	}
 	if(nsample < MinRange){
+	  if(TMath::IsNaN(integral_ped)) integral_ped = 0.;
 	  integral_ped += fadc - PedInitial; // Reduce QDC value
-	  has_integral_ped = true;
 	}
 	++nsample;
       }
-      if(!has_integral)     integral     = -99;
-      if(!has_integral_ped) integral_ped = -99;
 
       HF1(hid_adc, max_adc);
       event.max_adc.push_back(max_adc);
 
-      HF1(hid_integral, integral);
+      if(!TMath::IsNaN(integral))
+	HF1(hid_integral, integral);
       event.integral.push_back(integral);
 
-      HF1(hid_integral_ped, integral_ped);
+      if(!TMath::IsNaN(integral_ped))
+	HF1(hid_integral_ped, integral_ped);
       event.integral_ped.push_back(integral_ped);
 
 
@@ -204,8 +202,11 @@ ProcessingNormal()
       Double_t dE = ((Double_t)max_adc - ped) / (gain - ped);
       HF1(hid_dE, dE);
       event.dE.push_back(dE);
-      Double_t dE_q = ((Double_t)integral - ped_q) / (gain_q - ped_q);
-      HF1(hid_dE_q, dE_q);
+      Double_t dE_q = qnan;
+      if(!TMath::IsNaN(integral)){
+	dE_q = (integral - ped_q) / (gain_q - ped_q);
+	HF1(hid_dE_q, dE_q);
+      }
       event.dE_q.push_back(dE_q);
 
       // TDC Leading (after ADC block: PHC correction uses integral)
@@ -217,7 +218,8 @@ ProcessingNormal()
 
 	// PHC correction
 	Double_t corrected_tdc = tdc_l;
-	if(CorrectionTdcMin <= tdc_l && tdc_l <= CorrectionTdcMax){
+	if(!TMath::IsNaN(integral) &&
+	   CorrectionTdcMin <= tdc_l && tdc_l <= CorrectionTdcMax){
 	  Double_t temp_corrected_tdc;
 	  if(phcMan.DoCorrection(cid, plid, seg, 0, tdc_l, integral,
 				 temp_corrected_tdc))
@@ -240,7 +242,8 @@ ProcessingNormal()
       Double_t tdc_first_corr = qnan;
       if(tdc_first != -10){
 	tdc_first_corr = tdc_first;
-	if(CorrectionTdcMin <= tdc_first && tdc_first <= CorrectionTdcMax){
+	if(!TMath::IsNaN(integral) &&
+	   CorrectionTdcMin <= tdc_first && tdc_first <= CorrectionTdcMax){
 	  Double_t corrected_val;
 	  if(phcMan.DoCorrection(cid, plid, seg, 0, tdc_first, integral,
 				 corrected_val))
